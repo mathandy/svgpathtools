@@ -3414,6 +3414,11 @@ class Path(MutableSequence):
                 if not absolute:
                     end += current_pos
 
+                if end == current_pos:
+                    # Per SVG 1.1 Section F.6.2, if the endpoints are
+                    # identical, omit the elliptical arc segment entirely.
+                    continue
+
                 if radius.real == 0 or radius.imag == 0:
                     # Note: In browsers AFAIK, zero radius arcs are displayed
                     # as lines (see "examples/zero-radius-arcs.svg").

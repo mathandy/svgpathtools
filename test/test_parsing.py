@@ -203,6 +203,22 @@ class TestParser(unittest.TestCase):
         self.assertFalse(path[0].large_arc)
         self.assertFalse(path[0].sweep)
 
+    def test_arc_identical_endpoints(self):
+        """Per SVG 1.1 F.6.2, an arc with identical endpoints is omitted."""
+        self.assertEqual(parse_path('M 10 10 A 20 20 0 0 1 10 10'), Path())
+        self.assertEqual(
+            parse_path('M 10 10 a 20 20 0 0 1 0 0 L 20 20'),
+            Path(Line(10 + 10j, 20 + 20j)),
+        )
+        self.assertEqual(
+            parse_path('M 10 10 A 0 0 0 0 1 10 10 L 20 20'),
+            Path(Line(10 + 10j, 20 + 20j)),
+        )
+        self.assertEqual(
+            parse_path('M 10 10 A 20 20 0 0 1 10 10 20 20 0 0 1 30 10'),
+            Path(Arc(10 + 10j, 20 + 20j, 0, 0, 1, 30 + 10j)),
+        )
+
     def test_numbers(self):
         """Exponents and other number format cases"""
         # It can be e or E, the plus is optional, and a minimum of
