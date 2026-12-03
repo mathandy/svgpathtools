@@ -123,6 +123,22 @@ class TestSVG2Paths(unittest.TestCase):
             "M 25.0,10.0 L 95.0,10.0 A 15.0,12.0 0.0 0,1 110.0,22.0 L 110.0,98.0 A 15.0,12.0 0.0 0,1 95.0,110.0 L 25.0,110.0 A 15.0,12.0 0.0 0,1 10.0,98.0 L 10.0,22.0 A 15.0,12.0 0.0 0,1 25.0,10.0",
         )
 
+    def test_oversized_rect_radii(self):
+        for radii, expected in [
+            ('rx="999"', 40+10j),
+            ('ry="25"', 25+10j),
+            ('rx="999" ry="3"', 40+3j),
+        ]:
+            with self.subTest(radii=radii):
+                svg = ('<svg xmlns="http://www.w3.org/2000/svg">'
+                       '<rect x="2" y="5" width="80" height="20" {}/></svg>'
+                       .format(radii))
+                paths, _ = svgstr2paths(svg)
+                path = paths[0]
+                self.assertEqual([arc.radius for arc in path if isinstance(arc, Arc)],
+                                 [expected] * 4)
+                self.assertEqual(path.bbox(), (2, 82, 5, 25))
+
     def test_from_file_path_string(self):
         """Test reading svg from file provided as path"""
         paths, _ = svg2paths(join(dirname(__file__), 'polygons.svg'))

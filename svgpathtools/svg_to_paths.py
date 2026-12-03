@@ -129,7 +129,7 @@ def rect2pathd(rect):
             rx = ry or 0.
         if ry is None:
             ry = rx or 0.
-        rx, ry = float(rx), float(ry)
+        rx, ry = min(float(rx), w / 2), min(float(ry), h / 2)
 
         d = "M {} {} ".format(x + rx, y)  # right of p0
         d += "L {} {} ".format(x + w - rx, y)  # go to p1
