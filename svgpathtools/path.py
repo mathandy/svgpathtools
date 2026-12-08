@@ -3301,7 +3301,15 @@ class Path(MutableSequence):
             elif command == 'Z':
                 # Close path
                 if not (current_pos == start_pos):
-                    segments.append(Line(current_pos, start_pos))
+                    if segments and np.isclose(
+                            current_pos, start_pos, rtol=1e-09, atol=1e-09):
+                        # Relative commands can accumulate floating point
+                        # error, leaving the current point a hair away from
+                        # the start point. Snap it instead of adding a
+                        # near-zero closing segment (issue #206).
+                        segments[-1].end = start_pos
+                    else:
+                        segments.append(Line(current_pos, start_pos))
                 self._closed = True
                 current_pos = start_pos
                 command = None
