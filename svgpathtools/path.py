@@ -260,6 +260,13 @@ def rotate(curve, degs, origin=None):
                         "QuadraticBezier, CubicBezier, or Arc object.")
 
 
+def _as_complex(point):
+    """Convert an (x, y) tuple point to complex; pass anything else through."""
+    if isinstance(point, tuple):
+        return complex(*point)
+    return point
+
+
 def translate(curve, z0):
     """Shifts the curve by the complex quantity z such that
     translate(curve, z0).point(t) = curve.point(t) + z0"""
@@ -267,7 +274,8 @@ def translate(curve, z0):
         transformation = lambda seg: translate(seg, z0)
         return transform_segments_together(curve, transformation)
     elif is_bezier_segment(curve):
-        return bpoints2bezier([bpt + z0 for bpt in curve.bpoints()])
+        # bpoints can be (x, y) tuples if the segment was built from them (#228)
+        return bpoints2bezier([_as_complex(bpt) + z0 for bpt in curve.bpoints()])
     elif isinstance(curve, Arc):
         new_start = curve.start + z0
         new_end = curve.end + z0
