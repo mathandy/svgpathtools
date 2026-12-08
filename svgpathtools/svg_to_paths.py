@@ -119,6 +119,7 @@ def rect2pathd(rect):
     x, y = float(rect.get('x', 0)), float(rect.get('y', 0))
     w, h = float(rect.get('width', 0)), float(rect.get('height', 0))
 
+    rx = ry = 0.0
     if 'rx' in rect.keys() or 'ry' in rect.keys():
 
         # if only one, rx or ry, is present, use that value for both
@@ -131,6 +132,8 @@ def rect2pathd(rect):
             ry = rx or 0.
         rx, ry = float(rx), float(ry)
 
+    # SVG rectangles have square corners when either corner radius is zero.
+    if rx != 0 and ry != 0:
         d = "M {} {} ".format(x + rx, y)  # right of p0
         d += "L {} {} ".format(x + w - rx, y)  # go to p1
         d += "A {} {} 0 0 1 {} {} ".format(rx, ry, x+w, y+ry)  # arc for p1
