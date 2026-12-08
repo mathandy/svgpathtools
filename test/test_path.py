@@ -782,6 +782,14 @@ class ArcTest(unittest.TestCase):
 
 class TestPath(unittest.TestCase):
 
+    def test_translate_tuple_points(self):
+        # Segments built from (x, y) tuples used to crash translate() (#228)
+        path = Path(Line((0, 0), (2, 0)),
+                    CubicBezier((2, 0), (3, 1), (4, 1), (5, 0)))
+        moved = path.translated(1 + 1j)
+        self.assertEqual(moved.start, 1 + 1j)
+        self.assertEqual(moved.end, 6 + 1j)
+
     def test_hash(self):
         line1 = Line(600.5 + 350.5j, 650.5 + 325.5j)
         arc1 = Arc(650 + 325j, 25 + 25j, -30, 0, 1, 700 + 300j)
