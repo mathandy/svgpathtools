@@ -474,6 +474,19 @@ class TestParser(unittest.TestCase):
         path2 = Path("m 100 100 L 300 100 L 200 300 z", 50 + 50j)
         self.assertEqual(path1, path2)
 
+    def test_issue_206(self):
+        # Relative commands accumulate floating point error, so the last
+        # point lands a hair away from the start point. The closepath
+        # command must not add a near-zero segment for that.
+        p = parse_path("m1400.52,3408.97H484.64v-640.45h915.88v640.45Z")
+        self.assertEqual(len(p), 4)
+        self.assertEqual(p[-1].end, p[0].start)
+
+        # A genuinely open end still gets its closing segment.
+        p = parse_path("M0,0 L10,0 L10,10 Z")
+        self.assertEqual(len(p), 3)
+        self.assertEqual(p[-1].end, 0j)
+
     def test_issue_99(self):
         p = Path("M  100 250    S  200 200   200 250     300 300   300 250")
         self.assertEqual(p.d(useSandT=True), 'M 100.0,250.0 S 200.0,200.0 200.0,250.0 S 300.0,300.0 300.0,250.0')
