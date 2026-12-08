@@ -1,5 +1,6 @@
 from __future__ import division, absolute_import, print_function
 import unittest
+import warnings
 from svgpathtools import Path, Line, Arc, svg2paths, svgstr2paths
 from io import StringIO
 from io import open  # overrides build-in open for compatibility with python2
@@ -143,6 +144,19 @@ class TestSVG2Paths(unittest.TestCase):
             paths, _ = svg2paths(file)
 
             self.assertEqual(len(paths), 2)
+
+    def test_rect_with_zero_corner_radius_matches_plain_rect(self):
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg">'
+               '<rect x="2" y="5" width="80" height="20" {}/></svg>')
+        plain, _ = svgstr2paths(svg.format(''))
+
+        for radii in ('rx="0"', 'ry="0"', 'rx="0" ry="10"', 'rx="10" ry="0"'):
+            with self.subTest(radii=radii):
+                with warnings.catch_warnings():
+                    warnings.simplefilter('error')
+                    paths, _ = svgstr2paths(svg.format(radii))
+                self.assertEqual(paths, plain)
+                self.assertEqual(len(paths[0]), 4)
 
     def test_from_stringio(self):
         """Test reading svg object contained in a StringIO object"""
