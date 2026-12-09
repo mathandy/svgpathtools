@@ -12,7 +12,7 @@ except ImportError:
 from warnings import warn
 from operator import itemgetter
 import numpy as np
-from itertools import tee
+from itertools import tee, chain
 from functools import reduce
 
 # these imports were originally from math and cmath, now are from numpy
@@ -3220,8 +3220,10 @@ class Path(MutableSequence):
         credit: https://docs.python.org/3/library/itertools.html#recipes
         """
         a, b = tee(self)
-        next(b, None)
-        return zip(a, b)
+        first = next(b, None)
+        if first is None:
+            return zip(a, b)
+        return zip(a, chain(b, [first]))
 
     def _tokenize_path(self, pathdef):
         command = None

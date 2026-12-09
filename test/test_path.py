@@ -15,7 +15,8 @@ from svgpathtools import (
     bpoints2bezier, closest_point_in_path, farthest_point_in_path,
     is_bezier_segment, is_bezier_path, parse_path
 )
-from svgpathtools.path import bezier_radialrange, transform
+from svgpathtools.path import (bezier_radialrange, transform,
+                               transform_segments_together)
 
 # An important note for those doing any debugging:
 # ------------------------------------------------
@@ -2127,6 +2128,29 @@ class TestPathBugs(unittest.TestCase):
         self.assertAlmostEqual(p.length(), 64.57177814649368, delta=TOL)
         p = Path('M 615.297 470.503 Q 538.797 694.5029999999999 538.797 694.503')
         self.assertAlmostEqual(p.length(), 236.70287281737836, delta=TOL)
+
+    def test_issue_164(self):
+        # joints() must include the closing pair (last, first), as its
+        # docstring promises, so transform_segments_together can repair
+        # the wrap-around joint of a closed path too.
+        s0 = Line(0j, 1 + 0j)
+        s1 = Line(1 + 0j, 1 + 1j)
+        s2 = Line(1 + 1j, 0j)
+        p = Path(s0, s1, s2)
+        self.assertEqual(list(p.joints()), [(s0, s1), (s1, s2), (s2, s0)])
+        self.assertEqual(list(Path().joints()), [])
+        self.assertEqual(list(Path(s0).joints()), [(s0, s0)])
+
+        def shrink(seg):
+            mid = seg.point(0.5)
+            return Line(mid + (seg.start - mid) * 0.9,
+                        mid + (seg.end - mid) * 0.9)
+
+        out = transform_segments_together(p, shrink)
+        self.assertEqual(out[0].end, out[1].start)
+        self.assertEqual(out[1].end, out[2].start)
+        self.assertEqual(out[2].end, out[0].start)
+        self.assertTrue(out.isclosedac())
 
     def test_issue_71(self):
         p = Path("M327 468z")
