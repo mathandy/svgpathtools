@@ -1,6 +1,7 @@
 from __future__ import division, absolute_import, print_function
 import unittest
-from svgpathtools import Path, Line, Arc, svg2paths, svgstr2paths
+from svgpathtools import (Path, Line, Arc, Document, SaxDocument, svg2paths,
+                          svgstr2paths)
 from io import StringIO
 from io import open  # overrides build-in open for compatibility with python2
 import os
@@ -13,6 +14,29 @@ from svgpathtools.svg_to_paths import rect2pathd
 
 
 class TestSVG2Paths(unittest.TestCase):
+    def test_line_coordinate_defaults(self):
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg">'
+               '<line x2="30" y2="40"/>'
+               '<line x1="-5" y1="7"/>'
+               '</svg>')
+        expected = [Path(Line(0j, 30+40j)), Path(Line(-5+7j, 0j))]
+
+        with self.subTest(reader='svgstr2paths'):
+            paths, attributes = svgstr2paths(svg)
+            self.assertEqual(paths, expected)
+            self.assertEqual(attributes, [{'x2': '30', 'y2': '40'},
+                                          {'x1': '-5', 'y1': '7'}])
+
+        with self.subTest(reader='Document'):
+            self.assertEqual(Document.from_svg_string(svg).paths(), expected)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            filename = join(tmp, 'lines.svg')
+            with open(filename, 'w') as f:
+                f.write(svg)
+            self.assertEqual(SaxDocument(filename).flatten_all_paths(),
+                             expected)
+
     def test_svg2paths_polygons(self):
 
         paths, _ = svg2paths(join(dirname(__file__), 'polygons.svg'))
