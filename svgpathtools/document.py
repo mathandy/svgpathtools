@@ -86,8 +86,8 @@ def flattened_paths(group, group_filter=lambda x: True,
                     path_filter=lambda x: True, path_conversions=CONVERSIONS,
                     group_search_xpath=SVG_GROUP_TAG,
                     strict_transform_parsing=False):
-    """Returns the paths inside a group (recursively), expressing the
-    paths in the base coordinates.
+    """Return paths inside a group (recursively) in document order,
+    expressed in the base coordinates.
 
     Note that if the group being passed in is nested inside some parent
     group(s), we cannot take the parent group(s) into account, because
@@ -140,7 +140,7 @@ def flattened_paths(group, group_filter=lambda x: True,
 
     stack = [new_stack_element(group, np.identity(3))]
 
-    paths = []
+    paths_by_element = collections.defaultdict(list)
     while stack:
         top = stack.pop()
 
@@ -156,10 +156,17 @@ def flattened_paths(group, group_filter=lambda x: True,
                 path = transform(parse_path(converter(path_elem)), path_tf)
                 path.element = path_elem
                 path.transform = path_tf
-                paths.append(path)
+                paths_by_element[path_elem].append(path)
 
         stack.extend(get_relevant_children(top.group, top.transform))
 
+    # Conversion groups paths by tag and the stack reverses sibling groups.
+    # Emit all matches in document order, including repeated XPath matches.
+    paths = []
+    for element in group.iter():
+        if not paths_by_element:
+            break
+        paths.extend(paths_by_element.pop(element, ()))
     return paths
 
 
@@ -290,7 +297,7 @@ class Document:
 
     def paths(self, group_filter=lambda x: True,
               path_filter=lambda x: True, path_conversions=CONVERSIONS):
-        """Returns a list of all paths in the document.
+        """Returns a list of all paths in document order.
 
         Note that any transform attributes are applied before returning
         the paths.
