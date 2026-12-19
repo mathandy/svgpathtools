@@ -1063,6 +1063,13 @@ class TestPath(unittest.TestCase):
                 expected = ((end - start) % 1) * path.length()
                 self.assertAlmostEqual(crop.length(), expected, places=12)
 
+    def test_cropped_reversed_open_path(self):
+        for last in (Arc(1, 1 + 1j, 0, False, True, -1),
+                     QuadraticBezier(1, 1j, -1), CubicBezier(1, 1j, 2j, -1)):
+            path = Path(Line(0, 1), last)
+            with self.subTest(last=last), self.assertRaises(ValueError):
+                path.cropped(1, .25)
+
     def test_cropped_repeated_segments(self):
         path = Path(Line(0, 2), Line(2, 0), Line(0, 2), Line(2, 0))
         self.assertEqual(path.cropped(0.125, 0.625),
