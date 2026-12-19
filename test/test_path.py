@@ -1033,6 +1033,7 @@ class TestPath(unittest.TestCase):
         self.assertTrue(p_closed.cropped(0, 0.5) == first_half)
         self.assertTrue(p_closed.cropped(1, 0.5) == first_half)
         self.assertTrue(p_closed.cropped(.5, 1) == second_half)
+        self.assertEqual(p_closed.cropped(.5, 0), second_half)
         self.assertTrue(p_closed.cropped(0.25, 0.75) == middle_half)
         self.assertTrue(p_closed.cropped(0.75, 0.25) == other_middle_half)
         with self.assertRaises(AssertionError):
@@ -1051,6 +1052,13 @@ class TestPath(unittest.TestCase):
             p_open.cropped(1, .25)
         with self.assertRaises(AssertionError):
             p_open.cropped(1, 0)
+
+    def test_cropped_repeated_segments(self):
+        path = Path(Line(0, 2), Line(2, 0), Line(0, 2), Line(2, 0))
+        self.assertEqual(path.cropped(0.125, 0.625),
+                         Path(Line(1, 2), Line(2, 0), Line(0, 1)))
+        self.assertEqual(path.cropped(0.625, 1), Path(Line(1, 2), Line(2, 0)))
+        self.assertEqual(path.cropped(0.75, 1), Path(Line(2, 0)))
 
     def test_transform_scale(self):
 

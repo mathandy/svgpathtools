@@ -3081,32 +3081,18 @@ class Path(MutableSequence):
         if T0 == 1 and 0 < T1 < 1 and self.isclosed():
             return self.cropped(0, T1)
 
-        if T1 == 1:
-            seg1 = self[-1]
+        i1, t_seg1 = self.T2t(T1)
+        # At T1 == 0 the wraparound loop already includes the last segment.
+        if i1 > 0 and np.isclose(t_seg1, 0):
+            i1 -= 1
             t_seg1 = 1
-            i1 = len(self) - 1
-        else:
-            seg1_idx, t_seg1 = self.T2t(T1)
-            seg1 = self[seg1_idx]
-            if np.isclose(t_seg1, 0):
-                i1 = (self.index(seg1) - 1) % len(self)
-                seg1 = self[i1]
-                t_seg1 = 1
-            else:
-                i1 = self.index(seg1)
-        if T0 == 0:
-            seg0 = self[0]
+        seg1 = self[i1]
+
+        i0, t_seg0 = self.T2t(T0)
+        if np.isclose(t_seg0, 1):
+            i0 = (i0 + 1) % len(self)
             t_seg0 = 0
-            i0 = 0
-        else:
-            seg0_idx, t_seg0 = self.T2t(T0)
-            seg0 = self[seg0_idx]
-            if np.isclose(t_seg0, 1):
-                i0 = (self.index(seg0) + 1) % len(self)
-                seg0 = self[i0]
-                t_seg0 = 0
-            else:
-                i0 = self.index(seg0)
+        seg0 = self[i0]
 
         if T0 < T1 and i0 == i1:
             new_path = Path(seg0.cropped(t_seg0, t_seg1))
