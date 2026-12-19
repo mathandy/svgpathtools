@@ -3078,35 +3078,22 @@ class Path(MutableSequence):
         assert T0 != T1
         assert not (T0 == 1 and T1 == 0)
 
-        if T0 == 1 and 0 < T1 < 1 and self.isclosed():
-            return self.cropped(0, T1)
+        if T1 < T0:
+            if not self.isclosed():
+                raise ValueError("This path is not closed, thus T0 must "
+                                 "be less than T1.")
+            if T0 == 1:
+                return self.cropped(0, T1)
 
-        if T1 == 1:
-            seg1 = self[-1]
-            t_seg1 = 1
-            i1 = len(self) - 1
-        else:
-            seg1_idx, t_seg1 = self.T2t(T1)
-            seg1 = self[seg1_idx]
-            if np.isclose(t_seg1, 0):
-                i1 = (self.index(seg1) - 1) % len(self)
-                seg1 = self[i1]
-                t_seg1 = 1
-            else:
-                i1 = self.index(seg1)
-        if T0 == 0:
-            seg0 = self[0]
+        i1, t_seg1 = self.T2t(T1)
+        seg1 = self[i1]
+
+        i0, t_seg0 = self.T2t(T0)
+        # Advance only at a join. Snapping nearby points can skip a short crop.
+        if t_seg0 >= 1 and i0 + 1 < len(self):
+            i0 += 1
             t_seg0 = 0
-            i0 = 0
-        else:
-            seg0_idx, t_seg0 = self.T2t(T0)
-            seg0 = self[seg0_idx]
-            if np.isclose(t_seg0, 1):
-                i0 = (self.index(seg0) + 1) % len(self)
-                seg0 = self[i0]
-                t_seg0 = 0
-            else:
-                i0 = self.index(seg0)
+        seg0 = self[i0]
 
         if T0 < T1 and i0 == i1:
             new_path = Path(seg0.cropped(t_seg0, t_seg1))
@@ -3115,14 +3102,10 @@ class Path(MutableSequence):
 
             # T1<T0 must cross discontinuity case
             if T1 < T0:
-                if not self.isclosed():
-                    raise ValueError("This path is not closed, thus T0 must "
-                                     "be less than T1.")
-                else:
-                    for i in range(i0 + 1, len(self)):
-                        new_path.append(self[i])
-                    for i in range(0, i1):
-                        new_path.append(self[i])
+                for i in range(i0 + 1, len(self)):
+                    new_path.append(self[i])
+                for i in range(0, i1):
+                    new_path.append(self[i])
 
             # T0<T1 straight-forward case
             else:
