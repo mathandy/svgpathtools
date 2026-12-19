@@ -1053,6 +1053,16 @@ class TestPath(unittest.TestCase):
         with self.assertRaises(AssertionError):
             p_open.cropped(1, 0)
 
+        for path, start, end in [(p_open, .25 - 1e-10, .25 + 1e-10),
+                                 (p_open, 1 - 1e-9, 1),
+                                 (p_closed, 1 - 1e-9, .125)]:
+            with self.subTest(start=start, end=end):
+                crop = path.cropped(start, end)
+                self.assertAlmostEqual(crop.start, path.point(start), places=12)
+                self.assertAlmostEqual(crop.end, path.point(end), places=12)
+                expected = ((end - start) % 1) * path.length()
+                self.assertAlmostEqual(crop.length(), expected, places=12)
+
     def test_cropped_repeated_segments(self):
         path = Path(Line(0, 2), Line(2, 0), Line(0, 2), Line(2, 0))
         self.assertEqual(path.cropped(0.125, 0.625),

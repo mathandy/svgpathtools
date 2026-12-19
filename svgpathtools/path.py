@@ -3082,15 +3082,12 @@ class Path(MutableSequence):
             return self.cropped(0, T1)
 
         i1, t_seg1 = self.T2t(T1)
-        # At T1 == 0 the wraparound loop already includes the last segment.
-        if i1 > 0 and np.isclose(t_seg1, 0):
-            i1 -= 1
-            t_seg1 = 1
         seg1 = self[i1]
 
         i0, t_seg0 = self.T2t(T0)
-        if np.isclose(t_seg0, 1):
-            i0 = (i0 + 1) % len(self)
+        # Advance only at a join. Snapping nearby points can skip a short crop.
+        if t_seg0 >= 1 and i0 + 1 < len(self):
+            i0 += 1
             t_seg0 = 0
         seg0 = self[i0]
 
