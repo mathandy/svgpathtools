@@ -5,6 +5,8 @@ Arc."""
 # External dependencies
 from __future__ import annotations
 import re
+from math import frexp, ldexp
+from sys import float_info
 try:
     from collections.abc import MutableSequence  # noqa
 except ImportError:
@@ -2910,6 +2912,9 @@ class Path(MutableSequence):
     def derivative(self, T, n=1):
         """Return the nth derivative of point(T) with respect to T.
 
+        If you edit a segment in place after measuring the path, reassign
+        it with path[index] = segment to invalidate cached lengths.
+
         Note: Bezier curves can have points where their derivative vanishes.
         If you are interested in the tangent direction, use unit_tangent()
         method instead."""
@@ -2931,15 +2936,22 @@ class Path(MutableSequence):
 
         # Each segment spans a fraction of [0, 1], so dt/dT is its reciprocal.
         scale = fraction**n
-        if scale:
+        if scale >= float_info.min:
             return derivative / scale
 
-        # The span (or its power) can underflow for a very short segment.
-        # Apply the chain rule one factor at a time in that case.
-        length = seg.length()
-        for _ in range(n):
-            derivative = (derivative / length) * total
-        return derivative
+        # A subnormal span has lost precision. Keep the binary exponents
+        # separate so neither the span nor its reciprocal has to fit.
+        num, nexp = frexp(total)
+        den, dexp = frexp(seg.length())
+
+        def rescale(value):
+            mantissa, exponent = frexp(value)
+            return ldexp(mantissa * (num / den)**n,
+                         exponent + (nexp - dexp) * n)
+
+        if np.iscomplexobj(derivative):
+            return complex(rescale(derivative.real), rescale(derivative.imag))
+        return rescale(derivative)
 
     def unit_tangent(self, T):
         """returns the unit tangent vector of the Path at T (centered at the
@@ -2969,8 +2981,19 @@ class Path(MutableSequence):
                 (seg_idx + 1) % len(self._segments)]
             if not next_seg_in_path.joins_smoothly_with(seg):
                 return float('inf')
-        # Curvature is independent of the segment's parameter span.
-        return seg.curvature(t)
+        if isinstance(seg, Line):
+            return 0
+
+        # Normalize before taking the cross product to avoid cubing a
+        # very large or very small speed. Keep the segment's zero-speed limit.
+        velocity = seg.derivative(t)
+        speed = abs(velocity)
+        if speed == 0:
+            return seg.curvature(t)
+        tangent = velocity / speed
+        acceleration = seg.derivative(t, n=2) / speed
+        return abs(tangent.real * acceleration.imag -
+                   tangent.imag * acceleration.real) / speed
 
     # def icurvature(self, kappa):
     #     """returns a list of T-values such that 0 <= T <= 1 and

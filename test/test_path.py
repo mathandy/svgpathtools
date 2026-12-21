@@ -819,6 +819,8 @@ class TestPath(unittest.TestCase):
         self.assertAlmostEqual(path.derivative(0.25), 4)
         path.start = -2
         self.assertAlmostEqual(path.derivative(0.75), 6)
+        path[0] = Line(-1, 1)
+        self.assertAlmostEqual(path.derivative(0.25), 5)
 
     def test_derivative_tiny_first_segment(self):
         path = Path(Line(0, 1e-200), Line(1e-200, 1e150))
@@ -827,9 +829,25 @@ class TestPath(unittest.TestCase):
         self.assertEqual(path.length(), 1e150)
         self.assertAlmostEqual(path.derivative(0) / 1e150, 1)
 
+    def test_derivative_subnormal_span(self):
+        path = Path(Line(0, 1e-200), Line(1e-200, 1e122))
+        self.assertAlmostEqual(path.derivative(0) / 1e122, 1)
+
+    def test_derivative_subnormal_power(self):
+        curve = QuadraticBezier(0, 1e-320, 3e-320)
+        path = Path(curve, Line(curve.end, 1e-10))
+        # Apply each scale factor separately to keep the reference finite.
+        span = curve.length() / path.length()
+        expected = curve.derivative(0, n=2) / span / span
+        self.assertAlmostEqual(path.derivative(0, n=2) / expected, 1)
+
     def test_path_curvature_at_different_scales(self):
         for size in (1e-110, 1e110):
             self.assertEqual(Path(Line(0, size)).curvature(0.5), 0)
+            curve = QuadraticBezier(0, size, (2 + 1j) * size)
+            # z(t) = size * (2t + i*t**2), so k(0.5) * size = 4/5**1.5.
+            self.assertAlmostEqual(Path(curve).curvature(0.5) * size,
+                                   4 / 5**1.5)
         corner = Path(Line(0, 1), Line(1, 1 + 1j))
         self.assertEqual(corner.curvature(0.5), float('inf'))
 
