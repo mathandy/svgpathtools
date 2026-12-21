@@ -782,6 +782,82 @@ class ArcTest(unittest.TestCase):
 
 class TestPath(unittest.TestCase):
 
+    def test_derivative_single_segment(self):
+        for T in (0, 0.5, 1):
+            path = Path(Line(0, 10))
+            self.assertEqual(path.derivative(T), 10)
+            self.assertEqual(path.unit_tangent(T), 1)
+
+    def test_derivative_unequal_segments(self):
+        path = Path(Line(0, 3), Line(3, 3 + 4j))
+        self.assertAlmostEqual(path.derivative(0.25), 7)
+        self.assertAlmostEqual(path.derivative(0.75), 7j)
+
+    def test_derivative_before_endpoint_edit(self):
+        path = Path(Line(0, 1), Line(1, 2))
+        self.assertEqual(path.derivative(0), 2)
+        path.end = 4
+        self.assertEqual(path.length(), 4)
+        self.assertEqual(path.point(0.75), 3)
+
+        path = Path(Line(0, 1), Line(1, 2))
+        self.assertEqual(path.derivative(1), 2)
+        path[0].start = -2
+        self.assertEqual(path.length(), 4)
+        self.assertEqual(path.point(0.25), -1)
+
+    def test_derivative_tiny_final_line(self):
+        # The squared parameter span underflows, but the line is straight.
+        path = Path(Line(0, 1e6), Line(1e6, 1e6 + 1e-158j))
+        self.assertEqual(path.derivative(1, n=2), 0)
+        self.assertEqual(path.curvature(1), 0)
+
+    def test_derivative_after_measuring_and_editing_path(self):
+        path = Path(Line(0, 1), Line(1, 2))
+        self.assertEqual(path.length(), 2)
+        path.end = 4
+        self.assertAlmostEqual(path.derivative(0.25), 4)
+        path.start = -2
+        self.assertAlmostEqual(path.derivative(0.75), 6)
+        path[0] = Line(-1, 1)
+        self.assertAlmostEqual(path.derivative(0.25), 5)
+
+    def test_derivative_tiny_first_segment(self):
+        path = Path(Line(0, 1e-200), Line(1e-200, 1e150))
+        # The fraction rounds to zero even though the slope is finite.
+        self.assertAlmostEqual(path.derivative(0) / 1e150, 1)
+        self.assertEqual(path.length(), 1e150)
+        self.assertAlmostEqual(path.derivative(0) / 1e150, 1)
+
+    def test_derivative_subnormal_span(self):
+        path = Path(Line(0, 1e-200), Line(1e-200, 1e122))
+        self.assertAlmostEqual(path.derivative(0) / 1e122, 1)
+
+    def test_derivative_subnormal_power(self):
+        curve = QuadraticBezier(0, 1e-320, 3e-320)
+        path = Path(curve, Line(curve.end, 1e-10))
+        # Apply each scale factor separately to keep the reference finite.
+        span = curve.length() / path.length()
+        expected = curve.derivative(0, n=2) / span / span
+        self.assertAlmostEqual(path.derivative(0, n=2) / expected, 1)
+
+    def test_path_curvature_at_different_scales(self):
+        for size in (1e-110, 1e110):
+            self.assertEqual(Path(Line(0, size)).curvature(0.5), 0)
+            curve = QuadraticBezier(0, size, (2 + 1j) * size)
+            # z(t) = size * (2t + i*t**2), so k(0.5) * size = 4/5**1.5.
+            self.assertAlmostEqual(Path(curve).curvature(0.5) * size,
+                                   4 / 5**1.5)
+        corner = Path(Line(0, 1), Line(1, 1 + 1j))
+        self.assertEqual(corner.curvature(0.5), float('inf'))
+
+    def test_derivative_quadratic(self):
+        path = Path(QuadraticBezier(0, 1, 4), Line(4, 8))
+        # Equal segment lengths give t = 2T on the first segment,
+        # so point(T) = 2t + 2t**2 = 4T + 8T**2.
+        self.assertAlmostEqual(path.derivative(0.25), 8)
+        self.assertAlmostEqual(path.derivative(0.25, n=2), 16)
+
     def test_hash(self):
         line1 = Line(600.5 + 350.5j, 650.5 + 325.5j)
         arc1 = Arc(650 + 325j, 25 + 25j, -30, 0, 1, 700 + 300j)

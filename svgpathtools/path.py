@@ -5,6 +5,8 @@ Arc."""
 # External dependencies
 from __future__ import annotations
 import re
+from math import frexp, ldexp
+from sys import float_info
 try:
     from collections.abc import MutableSequence  # noqa
 except ImportError:
@@ -2730,6 +2732,7 @@ class Path(MutableSequence):
         self._start = pt
         if len(self._segments)>0:
             self._segments[0].start = pt
+            self._length = None
 
     @property
     def end(self):
@@ -2742,6 +2745,7 @@ class Path(MutableSequence):
         self._end = pt
         if len(self._segments)>0:
             self._segments[-1].end = pt
+            self._length = None
 
     def d(self, useSandT=False, use_closed_attrib=False, rel=False):
         """Returns a path d-string for the path object.
@@ -2906,14 +2910,48 @@ class Path(MutableSequence):
         return T
 
     def derivative(self, T, n=1):
-        """returns the tangent vector of the Path at T (centered at the origin
-        and expressed as a complex number).
+        """Return the nth derivative of point(T) with respect to T.
+
+        If you edit a segment in place after measuring the path, reassign
+        it with path[index] = segment to invalidate cached lengths.
+
         Note: Bezier curves can have points where their derivative vanishes.
         If you are interested in the tangent direction, use unit_tangent()
         method instead."""
         seg_idx, t = self.T2t(T)
         seg = self._segments[seg_idx]
-        return seg.derivative(t, n=n)/seg.length()**n
+        derivative = seg.derivative(t, n=n)
+        if derivative == 0:
+            return derivative
+
+        # T2t bypasses the path cache at endpoints. Do not populate it
+        # here either, since segments can subsequently be edited in place.
+        if self._length is None:
+            lengths = [segment.length() for segment in self._segments]
+            total = sum(lengths)
+            fraction = lengths[seg_idx] / total
+        else:
+            total = self._length
+            fraction = self._lengths[seg_idx]
+
+        # Each segment spans a fraction of [0, 1], so dt/dT is its reciprocal.
+        scale = fraction**n
+        if scale >= float_info.min:
+            return derivative / scale
+
+        # A subnormal span has lost precision. Keep the binary exponents
+        # separate so neither the span nor its reciprocal has to fit.
+        num, nexp = frexp(total)
+        den, dexp = frexp(seg.length())
+
+        def rescale(value):
+            mantissa, exponent = frexp(value)
+            return ldexp(mantissa * (num / den)**n,
+                         exponent + (nexp - dexp) * n)
+
+        if np.iscomplexobj(derivative):
+            return complex(rescale(derivative.real), rescale(derivative.imag))
+        return rescale(derivative)
 
     def unit_tangent(self, T):
         """returns the unit tangent vector of the Path at T (centered at the
@@ -2943,11 +2981,19 @@ class Path(MutableSequence):
                 (seg_idx + 1) % len(self._segments)]
             if not next_seg_in_path.joins_smoothly_with(seg):
                 return float('inf')
-        dz = self.derivative(T)
-        ddz = self.derivative(T, n=2)
-        dx, dy = dz.real, dz.imag
-        ddx, ddy = ddz.real, ddz.imag
-        return abs(dx*ddy - dy*ddx)/(dx*dx + dy*dy)**1.5
+        if isinstance(seg, Line):
+            return 0
+
+        # Normalize before taking the cross product to avoid cubing a
+        # very large or very small speed. Keep the segment's zero-speed limit.
+        velocity = seg.derivative(t)
+        speed = abs(velocity)
+        if speed == 0:
+            return seg.curvature(t)
+        tangent = velocity / speed
+        acceleration = seg.derivative(t, n=2) / speed
+        return abs(tangent.real * acceleration.imag -
+                   tangent.imag * acceleration.real) / speed
 
     # def icurvature(self, kappa):
     #     """returns a list of T-values such that 0 <= T <= 1 and
