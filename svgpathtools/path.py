@@ -2913,10 +2913,19 @@ class Path(MutableSequence):
         method instead."""
         seg_idx, t = self.T2t(T)
         seg = self._segments[seg_idx]
-        # T2t skips length calculation at the endpoints. Each segment
-        # spans a fraction of [0, 1], so dt/dT is its reciprocal.
-        self._calc_lengths()
-        return seg.derivative(t, n=n) / self._lengths[seg_idx]**n
+        derivative = seg.derivative(t, n=n)
+        if derivative == 0:
+            return derivative
+
+        # T2t bypasses the path cache at endpoints. Keep that behavior
+        # so a later segment edit cannot leave a newly cached length stale.
+        if self._length is None:
+            lengths = [segment.length() for segment in self._segments]
+            fraction = lengths[seg_idx] / sum(lengths)
+        else:
+            fraction = self._lengths[seg_idx]
+        # Each segment spans a fraction of [0, 1], so dt/dT is its reciprocal.
+        return derivative / fraction**n
 
     def unit_tangent(self, T):
         """returns the unit tangent vector of the Path at T (centered at the

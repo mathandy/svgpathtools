@@ -793,6 +793,25 @@ class TestPath(unittest.TestCase):
         self.assertAlmostEqual(path.derivative(0.25), 7)
         self.assertAlmostEqual(path.derivative(0.75), 7j)
 
+    def test_derivative_before_endpoint_edit(self):
+        path = Path(Line(0, 1), Line(1, 2))
+        self.assertEqual(path.derivative(0), 2)
+        path.end = 4
+        self.assertEqual(path.length(), 4)
+        self.assertEqual(path.point(0.75), 3)
+
+        path = Path(Line(0, 1), Line(1, 2))
+        self.assertEqual(path.derivative(1), 2)
+        path[0].start = -2
+        self.assertEqual(path.length(), 4)
+        self.assertEqual(path.point(0.25), -1)
+
+    def test_derivative_tiny_final_line(self):
+        # The squared parameter span underflows, but the line is straight.
+        path = Path(Line(0, 1e6), Line(1e6, 1e6 + 1e-158j))
+        self.assertEqual(path.derivative(1, n=2), 0)
+        self.assertEqual(path.curvature(1), 0)
+
     def test_derivative_quadratic(self):
         path = Path(QuadraticBezier(0, 1, 4), Line(4, 8))
         # Equal segment lengths give t = 2T on the first segment,
