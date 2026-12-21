@@ -2906,14 +2906,17 @@ class Path(MutableSequence):
         return T
 
     def derivative(self, T, n=1):
-        """returns the tangent vector of the Path at T (centered at the origin
-        and expressed as a complex number).
+        """Return the nth derivative of point(T) with respect to T.
+
         Note: Bezier curves can have points where their derivative vanishes.
         If you are interested in the tangent direction, use unit_tangent()
         method instead."""
         seg_idx, t = self.T2t(T)
         seg = self._segments[seg_idx]
-        return seg.derivative(t, n=n)/seg.length()**n
+        # T2t skips length calculation at the endpoints. Each segment
+        # spans a fraction of [0, 1], so dt/dT is its reciprocal.
+        self._calc_lengths()
+        return seg.derivative(t, n=n) / self._lengths[seg_idx]**n
 
     def unit_tangent(self, T):
         """returns the unit tangent vector of the Path at T (centered at the
