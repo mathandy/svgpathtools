@@ -782,6 +782,24 @@ class ArcTest(unittest.TestCase):
 
 class TestPath(unittest.TestCase):
 
+    def test_derivative_single_segment(self):
+        for T in (0, 0.5, 1):
+            path = Path(Line(0, 10))
+            self.assertEqual(path.derivative(T), 10)
+            self.assertEqual(path.unit_tangent(T), 1)
+
+    def test_derivative_unequal_segments(self):
+        path = Path(Line(0, 3), Line(3, 3 + 4j))
+        self.assertAlmostEqual(path.derivative(0.25), 7)
+        self.assertAlmostEqual(path.derivative(0.75), 7j)
+
+    def test_derivative_quadratic(self):
+        path = Path(QuadraticBezier(0, 1, 4), Line(4, 8))
+        # Equal segment lengths give t = 2T on the first segment,
+        # so point(T) = 2t + 2t**2 = 4T + 8T**2.
+        self.assertAlmostEqual(path.derivative(0.25), 8)
+        self.assertAlmostEqual(path.derivative(0.25, n=2), 16)
+
     def test_hash(self):
         line1 = Line(600.5 + 350.5j, 650.5 + 325.5j)
         arc1 = Arc(650 + 325j, 25 + 25j, -30, 0, 1, 700 + 300j)
