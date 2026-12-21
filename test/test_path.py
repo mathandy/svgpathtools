@@ -1070,6 +1070,11 @@ class TestPath(unittest.TestCase):
             with self.subTest(last=last), self.assertRaises(ValueError):
                 path.cropped(1, .25)
 
+    def test_cropped_reversed_discontinuous_path(self):
+        path = Path(Line(0, 1), Line(2, 3))
+        with self.assertRaises(ValueError):
+            path.cropped(.75, .25)
+
     def test_cropped_repeated_segments(self):
         path = Path(Line(0, 2), Line(2, 0), Line(0, 2), Line(2, 0))
         self.assertEqual(path.cropped(0.125, 0.625),

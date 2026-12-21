@@ -3079,7 +3079,7 @@ class Path(MutableSequence):
         assert not (T0 == 1 and T1 == 0)
 
         if T1 < T0:
-            if not self.isclosed():
+            if not (self.iscontinuous() and self.isclosed()):
                 raise ValueError("This path is not closed, thus T0 must "
                                  "be less than T1.")
             if T0 == 1:
