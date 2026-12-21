@@ -812,6 +812,27 @@ class TestPath(unittest.TestCase):
         self.assertEqual(path.derivative(1, n=2), 0)
         self.assertEqual(path.curvature(1), 0)
 
+    def test_derivative_after_measuring_and_editing_path(self):
+        path = Path(Line(0, 1), Line(1, 2))
+        self.assertEqual(path.length(), 2)
+        path.end = 4
+        self.assertAlmostEqual(path.derivative(0.25), 4)
+        path.start = -2
+        self.assertAlmostEqual(path.derivative(0.75), 6)
+
+    def test_derivative_tiny_first_segment(self):
+        path = Path(Line(0, 1e-200), Line(1e-200, 1e150))
+        # The fraction rounds to zero even though the slope is finite.
+        self.assertAlmostEqual(path.derivative(0) / 1e150, 1)
+        self.assertEqual(path.length(), 1e150)
+        self.assertAlmostEqual(path.derivative(0) / 1e150, 1)
+
+    def test_path_curvature_at_different_scales(self):
+        for size in (1e-110, 1e110):
+            self.assertEqual(Path(Line(0, size)).curvature(0.5), 0)
+        corner = Path(Line(0, 1), Line(1, 1 + 1j))
+        self.assertEqual(corner.curvature(0.5), float('inf'))
+
     def test_derivative_quadratic(self):
         path = Path(QuadraticBezier(0, 1, 4), Line(4, 8))
         # Equal segment lengths give t = 2T on the first segment,

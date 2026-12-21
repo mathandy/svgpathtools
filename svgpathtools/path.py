@@ -2730,6 +2730,7 @@ class Path(MutableSequence):
         self._start = pt
         if len(self._segments)>0:
             self._segments[0].start = pt
+            self._length = None
 
     @property
     def end(self):
@@ -2742,6 +2743,7 @@ class Path(MutableSequence):
         self._end = pt
         if len(self._segments)>0:
             self._segments[-1].end = pt
+            self._length = None
 
     def d(self, useSandT=False, use_closed_attrib=False, rel=False):
         """Returns a path d-string for the path object.
@@ -2917,15 +2919,27 @@ class Path(MutableSequence):
         if derivative == 0:
             return derivative
 
-        # T2t bypasses the path cache at endpoints. Keep that behavior
-        # so a later segment edit cannot leave a newly cached length stale.
+        # T2t bypasses the path cache at endpoints. Do not populate it
+        # here either, since segments can subsequently be edited in place.
         if self._length is None:
             lengths = [segment.length() for segment in self._segments]
-            fraction = lengths[seg_idx] / sum(lengths)
+            total = sum(lengths)
+            fraction = lengths[seg_idx] / total
         else:
+            total = self._length
             fraction = self._lengths[seg_idx]
+
         # Each segment spans a fraction of [0, 1], so dt/dT is its reciprocal.
-        return derivative / fraction**n
+        scale = fraction**n
+        if scale:
+            return derivative / scale
+
+        # The span (or its power) can underflow for a very short segment.
+        # Apply the chain rule one factor at a time in that case.
+        length = seg.length()
+        for _ in range(n):
+            derivative = (derivative / length) * total
+        return derivative
 
     def unit_tangent(self, T):
         """returns the unit tangent vector of the Path at T (centered at the
@@ -2955,11 +2969,8 @@ class Path(MutableSequence):
                 (seg_idx + 1) % len(self._segments)]
             if not next_seg_in_path.joins_smoothly_with(seg):
                 return float('inf')
-        dz = self.derivative(T)
-        ddz = self.derivative(T, n=2)
-        dx, dy = dz.real, dz.imag
-        ddx, ddy = ddz.real, ddz.imag
-        return abs(dx*ddy - dy*ddx)/(dx*dx + dy*dy)**1.5
+        # Curvature is independent of the segment's parameter span.
+        return seg.curvature(t)
 
     # def icurvature(self, kappa):
     #     """returns a list of T-values such that 0 <= T <= 1 and
