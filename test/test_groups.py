@@ -296,12 +296,12 @@ class TestGroups(unittest.TestCase):
 
     def test_get_or_add_group_with_custom_name_attribute(self):
         doc = Document()
-        group = doc.get_or_add_group(['floor', 'walls'], name_attr='data-layer')
+        names = ['floor', 'walls']
+        group = doc.get_or_add_group(names, name_attr='data-layer')
 
-        self.assertIs(group, doc.get_group(
-            ['floor', 'walls'], name_attr='data-layer'))
-        self.assertIs(group, doc.get_or_add_group(
-            ['floor', 'walls'], name_attr='data-layer'))
+        self.assertIs(group, doc.get_group(names, name_attr='data-layer'))
+        self.assertIs(group, doc.get_or_add_group(names, name_attr='data-layer'))
+        self.assertEqual(names, ['floor', 'walls'])
         self.check_group_count(doc, 2)
 
     def test_inkscape_group_round_trip(self):

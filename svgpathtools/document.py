@@ -390,6 +390,7 @@ class Document:
         exist, this function will return a None value.
         """
         name_attr = _GROUP_NAME_ATTRIBUTES.get(name_attr, name_attr)
+        nested_names = list(nested_names)
         group = self.tree.getroot()
         # Drill down through the names until we find the desired group
         while len(nested_names):
@@ -423,6 +424,7 @@ class Document:
 
         """
         name_attr = _GROUP_NAME_ATTRIBUTES.get(name_attr, name_attr)
+        nested_names = list(nested_names)
         group = self.tree.getroot()
         # Drill down through the names until we find the desired group
         while len(nested_names):
