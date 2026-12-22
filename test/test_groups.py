@@ -293,6 +293,16 @@ class TestGroups(unittest.TestCase):
         result = doc.paths_from_group(['matrix group', 'scale group'])
         self.assertEqual(len(result), 5)
 
+    def test_get_or_add_group_with_custom_name_attribute(self):
+        doc = Document()
+        group = doc.get_or_add_group(['floor', 'walls'], name_attr='data-layer')
+
+        self.assertIs(group, doc.get_group(
+            ['floor', 'walls'], name_attr='data-layer'))
+        self.assertIs(group, doc.get_or_add_group(
+            ['floor', 'walls'], name_attr='data-layer'))
+        self.check_group_count(doc, 2)
+
     def test_add_group(self):
         # Test `Document.add_group()` function and related Document functions.
         doc = Document(None)

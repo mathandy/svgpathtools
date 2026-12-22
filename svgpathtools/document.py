@@ -434,7 +434,7 @@ class Document:
 
                 while nested_names:
                     next_name = nested_names.pop(0)
-                    group = self.add_group({'id': next_name}, group)
+                    group = self.add_group({name_attr: next_name}, group)
                 # Now nested_names will be empty, so the topmost
                 # while-loop will end
         return group
