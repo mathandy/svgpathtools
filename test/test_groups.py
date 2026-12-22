@@ -7,6 +7,7 @@ from __future__ import division, absolute_import, print_function
 import unittest
 from svgpathtools import Document, SVG_NAMESPACE, parse_path, Line, Arc
 from os.path import join, dirname
+from tempfile import TemporaryDirectory
 import numpy as np
 
 
@@ -292,6 +293,46 @@ class TestGroups(unittest.TestCase):
         doc = Document(join(dirname(__file__), 'groups.svg'))
         result = doc.paths_from_group(['matrix group', 'scale group'])
         self.assertEqual(len(result), 5)
+
+    def test_get_or_add_group_with_custom_name_attribute(self):
+        doc = Document()
+        names = ['floor', 'walls']
+        group = doc.get_or_add_group(names, name_attr='data-layer')
+
+        self.assertIs(group, doc.get_group(names, name_attr='data-layer'))
+        self.assertIs(group, doc.get_or_add_group(names, name_attr='data-layer'))
+        self.assertEqual(names, ['floor', 'walls'])
+        self.check_group_count(doc, 2)
+
+    def test_inkscape_group_round_trip(self):
+        doc = Document()
+        label = 'inkscape:label'
+        group = doc.get_or_add_group(['floor', 'walls'], name_attr=label)
+        self.assertIs(group, doc.get_or_add_group(
+            ['floor', 'walls'], name_attr=label))
+
+        with TemporaryDirectory() as directory:
+            filename = join(directory, 'groups.svg')
+            doc.save(filename)
+            saved = Document(filename)
+
+        clark = '{http://www.inkscape.org/namespaces/inkscape}label'
+        group = saved.get_group(['floor', 'walls'], name_attr=clark)
+        self.assertIsNotNone(group)
+        self.assertIs(group, saved.get_group(
+            ['floor', 'walls'], name_attr=label))
+        self.assertIs(group, saved.get_or_add_group(
+            ['floor', 'walls'], name_attr=label))
+        self.check_group_count(saved, 2)
+
+    def test_existing_inkscape_group(self):
+        doc = Document(join(dirname(__file__), 'test.svg'))
+        layer = doc.get_group(['layer1'])
+        self.assertIsNotNone(layer)
+        self.assertIs(layer, doc.get_group(
+            ['Layer 1'], name_attr='inkscape:label'))
+        self.assertIs(layer, doc.get_or_add_group(
+            ['Layer 1'], name_attr='inkscape:label'))
 
     def test_add_group(self):
         # Test `Document.add_group()` function and related Document functions.
