@@ -68,6 +68,11 @@ except ImportError:
 SVG_NAMESPACE = {'svg': 'http://www.w3.org/2000/svg'}
 register_namespace('svg', 'http://www.w3.org/2000/svg')
 
+# ElementTree reads and writes namespaced attributes in Clark notation.
+_GROUP_NAME_ATTRIBUTES = {
+    'inkscape:label': '{http://www.inkscape.org/namespaces/inkscape}label',
+}
+
 # THESE MUST BE WRAPPED TO OUTPUT ElementTree.element objects
 CONVERSIONS = {'path': path2pathd,
                'circle': ellipse2pathd,
@@ -384,6 +389,7 @@ class Document:
         Returns the request group. If the requested group did not
         exist, this function will return a None value.
         """
+        name_attr = _GROUP_NAME_ATTRIBUTES.get(name_attr, name_attr)
         group = self.tree.getroot()
         # Drill down through the names until we find the desired group
         while len(nested_names):
@@ -413,10 +419,10 @@ class Document:
 
         Returns the requested group. If the requested group did not
         exist, this function will create it, as well as all parent
-        groups that it requires. All created groups will be left with
-        blank attributes.
+        groups that it requires. Each new group is named using `name_attr`.
 
         """
+        name_attr = _GROUP_NAME_ATTRIBUTES.get(name_attr, name_attr)
         group = self.tree.getroot()
         # Drill down through the names until we find the desired group
         while len(nested_names):
