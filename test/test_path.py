@@ -1077,6 +1077,15 @@ class TestPath(unittest.TestCase):
         self.assertAlmostEqual(crop.start, path.point(start))
         self.assertEqual(crop[1], path[2])
 
+    def test_cropped_just_before_arc_join(self):
+        path = Path(Line(-2, -1), Arc(-1, 1 + 1j, 0, False, True, 1),
+                    Line(1, 2))
+        start = np.nextafter(path.t2T(1, 1), 0)
+        crop = path.cropped(start, 1)
+        self.assertEqual(crop[-1], path[2])
+        self.assertAlmostEqual(crop.start, path.point(start))
+        self.assertAlmostEqual(crop.length(), 1)
+
     def test_cropped_reversed_open_path(self):
         for last in (Arc(1, 1 + 1j, 0, False, True, -1),
                      QuadraticBezier(1, 1j, -1), CubicBezier(1, 1j, 2j, -1)):

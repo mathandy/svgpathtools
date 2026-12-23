@@ -3099,7 +3099,11 @@ class Path(MutableSequence):
         if T0 < T1 and i0 == i1:
             new_path = Path(seg0.cropped(t_seg0, t_seg1))
         else:
-            new_path = Path(seg0.cropped(t_seg0, 1))
+            # Just before a join, both ends of an arc remainder can round
+            # to the same point. Arc cannot represent that remainder.
+            new_path = Path()
+            if not isinstance(seg0, Arc) or seg0.point(t_seg0) != seg0.point(1):
+                new_path.append(seg0.cropped(t_seg0, 1))
 
             # T1<T0 must cross discontinuity case
             if T1 < T0:
