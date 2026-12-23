@@ -3089,8 +3089,9 @@ class Path(MutableSequence):
         seg1 = self[i1]
 
         i0, t_seg0 = self.T2t(T0)
-        # Advance only at a join. Snapping nearby points can skip a short crop.
-        if t_seg0 >= 1 and i0 + 1 < len(self):
+        # At an exact join, T2t can round the local parameter just below 1.
+        # Compare path parameters exactly so nearby short crops survive.
+        if i0 + 1 < len(self) and (t_seg0 >= 1 or T0 == self.t2T(i0, 1)):
             i0 += 1
             t_seg0 = 0
         seg0 = self[i0]

@@ -1063,6 +1063,20 @@ class TestPath(unittest.TestCase):
                 expected = ((end - start) % 1) * path.length()
                 self.assertAlmostEqual(crop.length(), expected, places=12)
 
+    def test_cropped_at_arc_join(self):
+        path = Path(Line(-4, -1), Arc(-1, 1 + 1j, 0, False, True, 1),
+                    Line(1, 3))
+        join = path.t2T(1, 1)
+        self.assertEqual(path.cropped(join, 1), Path(Line(1, 3)))
+
+        # A nearby start still includes the short remainder of the arc.
+        start = path.t2T(1, 1 - 1e-7)
+        crop = path.cropped(start, 1)
+        self.assertEqual(len(crop), 2)
+        self.assertIsInstance(crop[0], Arc)
+        self.assertAlmostEqual(crop.start, path.point(start))
+        self.assertEqual(crop[1], path[2])
+
     def test_cropped_reversed_open_path(self):
         for last in (Arc(1, 1 + 1j, 0, False, True, -1),
                      QuadraticBezier(1, 1j, -1), CubicBezier(1, 1j, 2j, -1)):
