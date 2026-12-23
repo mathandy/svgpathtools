@@ -1033,6 +1033,7 @@ class TestPath(unittest.TestCase):
         self.assertTrue(p_closed.cropped(0, 0.5) == first_half)
         self.assertTrue(p_closed.cropped(1, 0.5) == first_half)
         self.assertTrue(p_closed.cropped(.5, 1) == second_half)
+        self.assertEqual(p_closed.cropped(.5, 0), second_half)
         self.assertTrue(p_closed.cropped(0.25, 0.75) == middle_half)
         self.assertTrue(p_closed.cropped(0.75, 0.25) == other_middle_half)
         with self.assertRaises(AssertionError):
@@ -1051,6 +1052,58 @@ class TestPath(unittest.TestCase):
             p_open.cropped(1, .25)
         with self.assertRaises(AssertionError):
             p_open.cropped(1, 0)
+
+        for path, start, end in [(p_open, .25 - 1e-10, .25 + 1e-10),
+                                 (p_open, 1 - 1e-9, 1),
+                                 (p_closed, 1 - 1e-9, .125)]:
+            with self.subTest(start=start, end=end):
+                crop = path.cropped(start, end)
+                self.assertAlmostEqual(crop.start, path.point(start), places=12)
+                self.assertAlmostEqual(crop.end, path.point(end), places=12)
+                expected = ((end - start) % 1) * path.length()
+                self.assertAlmostEqual(crop.length(), expected, places=12)
+
+    def test_cropped_at_arc_join(self):
+        path = Path(Line(-4, -1), Arc(-1, 1 + 1j, 0, False, True, 1),
+                    Line(1, 3))
+        join = path.t2T(1, 1)
+        self.assertEqual(path.cropped(join, 1), Path(Line(1, 3)))
+
+        # A nearby start still includes the short remainder of the arc.
+        start = path.t2T(1, 1 - 1e-7)
+        crop = path.cropped(start, 1)
+        self.assertEqual(len(crop), 2)
+        self.assertIsInstance(crop[0], Arc)
+        self.assertAlmostEqual(crop.start, path.point(start))
+        self.assertEqual(crop[1], path[2])
+
+    def test_cropped_just_before_arc_join(self):
+        path = Path(Line(-2, -1), Arc(-1, 1 + 1j, 0, False, True, 1),
+                    Line(1, 2))
+        start = np.nextafter(path.t2T(1, 1), 0)
+        crop = path.cropped(start, 1)
+        self.assertEqual(crop[-1], path[2])
+        self.assertAlmostEqual(crop.start, path.point(start))
+        self.assertAlmostEqual(crop.length(), 1)
+
+    def test_cropped_reversed_open_path(self):
+        for last in (Arc(1, 1 + 1j, 0, False, True, -1),
+                     QuadraticBezier(1, 1j, -1), CubicBezier(1, 1j, 2j, -1)):
+            path = Path(Line(0, 1), last)
+            with self.subTest(last=last), self.assertRaises(ValueError):
+                path.cropped(1, .25)
+
+    def test_cropped_reversed_discontinuous_path(self):
+        path = Path(Line(0, 1), Line(2, 3))
+        with self.assertRaises(ValueError):
+            path.cropped(.75, .25)
+
+    def test_cropped_repeated_segments(self):
+        path = Path(Line(0, 2), Line(2, 0), Line(0, 2), Line(2, 0))
+        self.assertEqual(path.cropped(0.125, 0.625),
+                         Path(Line(1, 2), Line(2, 0), Line(0, 1)))
+        self.assertEqual(path.cropped(0.625, 1), Path(Line(1, 2), Line(2, 0)))
+        self.assertEqual(path.cropped(0.75, 1), Path(Line(2, 0)))
 
     def test_transform_scale(self):
 
