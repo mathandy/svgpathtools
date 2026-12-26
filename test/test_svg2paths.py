@@ -192,6 +192,25 @@ class TestSVG2Paths(unittest.TestCase):
         self.assertTrue(len(attributes)==1)
         self.assertTrue(attributes[0].get('class')=='placeholder')
 
+    def test_svg2paths_line_without_all_coords(self):
+        # SVG gives x1, y1, x2, y2 a default of 0, so a line may omit any
+        # of them (see #279)
+        svg = '<svg xmlns="http://www.w3.org/2000/svg"><line x2="30" y2="40"/></svg>'
+        paths, attributes = svgstr2paths(svg)
+        self.assertEqual(paths, [Path(Line(0j, 30+40j))])
+        self.assertEqual(attributes[0], {'x2': '30', 'y2': '40'})
+
+        with tempfile.NamedTemporaryFile(
+                'w', suffix='.svg', delete=False) as f:
+            f.write(svg)
+            name = f.name
+        try:
+            from svgpathtools import SaxDocument
+            self.assertEqual(SaxDocument(name).flatten_all_paths(),
+                             [Path(Line(0j, 30+40j))])
+        finally:
+            os.unlink(name)
+
     def test_svg2paths_polyline_tests(self):
 
         paths, _ = svg2paths(join(dirname(__file__), 'polyline.svg'))

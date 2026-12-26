@@ -154,9 +154,10 @@ def rect2pathd(rect):
 
 
 def line2pathd(l):
+    # l may be an ElementTree element or a dict of attributes (see #279)
     return (
-        'M' + l.attrib.get('x1', '0') + ' ' + l.attrib.get('y1', '0')
-        + 'L' + l.attrib.get('x2', '0') + ' ' + l.attrib.get('y2', '0')
+        'M' + str(l.get('x1', '0')) + ' ' + str(l.get('y1', '0'))
+        + 'L' + str(l.get('x2', '0')) + ' ' + str(l.get('y2', '0'))
     )
 
 
@@ -238,8 +239,7 @@ def svg2paths(svg_file_location,
 
     if convert_lines_to_paths:
         lines = [dom2dict(el) for el in doc.getElementsByTagName('line')]
-        d_strings += [('M' + l['x1'] + ' ' + l['y1'] +
-                       'L' + l['x2'] + ' ' + l['y2']) for l in lines]
+        d_strings += [line2pathd(l) for l in lines]
         attribute_dictionary_list += lines
 
     if convert_ellipses_to_paths:
