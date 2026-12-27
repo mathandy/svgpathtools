@@ -1472,6 +1472,24 @@ class Test_ilength(unittest.TestCase):
 
 
 class Test_intersect(unittest.TestCase):
+    def test_line_intersect_scaled(self):
+        for scale in (1e-5, 1, 1e5):
+            with self.subTest(scale=scale):
+                a = Line(0j, scale*(1+1j))
+                b = Line(scale*1j, scale)
+                for first, second in ((a, b), (b, a), (a.reversed(), b)):
+                    intersections = first.intersect(second)
+                    self.assertEqual(len(intersections), 1)
+                    self.assertAlmostEqual(intersections[0][0], .5)
+                    self.assertAlmostEqual(intersections[0][1], .5)
+                parallel = Line(scale*(.25+0j), scale*(1.25+1j))
+                collinear = Line(scale*(.25+.25j), scale*(1.25+1.25j))
+                self.assertEqual(a.intersect(parallel), [])
+                self.assertEqual(a.intersect(collinear), [])
+        a = Line(24+3j, 63+65j)
+        b = Line(63+65j, 109-10j)
+        self.assertEqual(a.intersect(b), [(1, 0)])
+
     def test_intersect(self):
 
         ###################################################################
