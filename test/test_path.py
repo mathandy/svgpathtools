@@ -7,7 +7,6 @@ from math import sqrt, pi
 from operator import itemgetter
 import numpy as np
 import random
-import warnings
 
 # Internal dependencies
 from svgpathtools import (
@@ -24,7 +23,6 @@ from svgpathtools.path import bezier_radialrange, transform
 # to be correct visually with the disvg() function.
 
 
-RUN_SLOW_TESTS = False
 TOL = 1e-4  # default for tests that don't specify a `delta` or `places`
 
 
@@ -2048,9 +2046,6 @@ class TestPathTools(unittest.TestCase):
         #       openinbrowser=True)
 
     def test_path_area(self):
-        if not RUN_SLOW_TESTS:
-            warnings.warn("Skipping `test_path_area` as RUN_SLOW_TESTS is false.")
-            return
         cw_square = Path()
         cw_square.append(Line((0+0j), (0+100j)))
         cw_square.append(Line((0+100j), (100+100j)))
@@ -2076,6 +2071,37 @@ class TestPathTools(unittest.TestCase):
         ccw_half_circle.append(Arc(start=(0+0j), radius=(50+50j), rotation=0, large_arc=False, sweep=True, end=(0+100j)))
         self.assertAlmostEqual(ccw_half_circle.area(), 3926.9908169872415, places=3)
         self.assertAlmostEqual(ccw_half_circle.area(chord_length=1e-3), 3926.9908169872415, places=6)
+
+    def test_area_rotated_ellipse(self):
+        # Three quarters of an ellipse with radii 6 and 2, closed by a chord.
+        path = parse_path("M10 26 A6 2 90 1 1 12 20 Z")
+        self.assertAlmostEqual(path.area(chord_length=30), 0)
+        # Three equal-angle chords form a diamond with the closing line.
+        self.assertAlmostEqual(path.area(chord_length=8), 24)
+        self.assertAlmostEqual(path.reversed().area(chord_length=8), -24)
+        self.assertAlmostEqual(path.area(), 9 * pi + 6)
+
+    def test_area_invalid_chord_length(self):
+        path = parse_path("M0 0 A1 1 0 0 1 2 0 Z")
+        for length in (0, -1):
+            with self.assertRaises(ValueError):
+                path.area(chord_length=length)
+
+    def test_area_mixed_bezier_and_arc(self):
+        # The radius is scaled up to 1 to reach the endpoints.
+        path = parse_path("M0 0 Q1 2 2 0 A.5 .5 0 0 0 0 0 Z")
+        self.assertAlmostEqual(path.area(), -4 / 3 - pi / 2)
+
+    def test_area_many_chords(self):
+        # The default chord length used to create over 2.7 million Lines (#84).
+        path = parse_path(
+            "M106.58928 132.95833 "
+            "A40.82143 83.910713 0 0 1 74.472411 214.93917 "
+            "A40.82143 83.910713 0 0 1 28.658655 167.9207 "
+            "A40.82143 83.910713 0 0 1 41.237335 65.887886 "
+            "L65.767853 132.95833 Z")
+        # Reference area from numerical integration of x dy along the arcs.
+        self.assertAlmostEqual(path.area(), 6966.717022662)
 
     def test_is_contained_by(self):
         enclosing_shape = Path()
