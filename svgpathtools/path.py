@@ -2960,53 +2960,44 @@ class Path(MutableSequence):
     #     return Ts
 
     def area(self, chord_length=1e-4):
-        """Find area enclosed by path.
-        
-        Approximates any Arc segments in the Path with lines
-        approximately `chord_length` long, and returns the area enclosed
-        by the approximated Path.  Default chord length is 0.01.  If Arc
-        segments are included in path, to ensure accurate results, make
-        sure this `chord_length` is set to a reasonable value (e.g. by
-        checking curvature).
-                
-        Notes
-        -----
-        * Negative area results from clockwise (as opposed to
-        counter-clockwise) parameterization of the input Path.
-        
-        To Contributors
-        ---------------
-        This is one of many parts of `svgpathtools` that could be 
-        improved by a noble soul implementing a piecewise-linear 
-        approximation scheme for paths (one with controls to guarantee a
-        desired accuracy).
+        """Return the signed area enclosed by a closed path.
+
+        Clockwise paths have negative area. Each arc is approximated by
+        `ceil(arc.length() / chord_length)` chords equally spaced in its
+        parameter. Their contribution is computed without constructing
+        the individual chords. `chord_length` must be positive.
         """
-
-        def area_without_arcs(path):
-            area_enclosed = 0
-            for seg in path:
-                x = real(seg.poly())
-                dy = imag(seg.poly()).deriv()
-                integrand = x*dy
-                integral = integrand.integ()
-                area_enclosed += integral(1) - integral(0)
-            return area_enclosed
-
-        def seg2lines(seg_):
-            """Find piecewise-linear approximation of `seg`."""
-            num_lines = int(ceil(seg_.length() / chord_length))
-            pts = [seg_.point(t) for t in np.linspace(0, 1, num_lines+1)]
-            return [Line(pts[i], pts[i+1]) for i in range(num_lines)]
+        def unit_segment_area(angle):
+            """Signed area between a unit-circle arc and its chord."""
+            if abs(angle) < 0.01:
+                # Avoid cancellation in angle - sin(angle) for short arcs.
+                return angle**3 / 12 * (1 - angle**2 / 20 + angle**4 / 840)
+            return (angle - sin(angle)) / 2
 
         assert self.isclosed()
-
-        bezier_path_approximation = []
+        area_enclosed = 0
+        arc_correction = 0
         for seg in self:
             if isinstance(seg, Arc):
-                bezier_path_approximation += seg2lines(seg)
-            else:
-                bezier_path_approximation.append(seg)
-        return area_without_arcs(Path(*bezier_path_approximation))
+                if chord_length <= 0:
+                    raise ValueError("chord_length must be positive")
+                n = int(ceil(seg.length() / chord_length))
+                if n > 1:
+                    # On the unit circle, the area between the endpoint
+                    # chord and the n chords is one circular segment minus
+                    # n smaller ones. Scaling to the ellipse multiplies
+                    # areas by rx * ry, independent of rotation.
+                    angle = radians(seg.delta)
+                    arc_correction += seg.radius.real * seg.radius.imag * (
+                        unit_segment_area(angle) - n * unit_segment_area(angle / n))
+                seg = Line(seg.start, seg.end)
+
+            # Integrate x dy along the Bezier curve or endpoint chord.
+            poly = seg.poly()
+            integral = (real(poly) * imag(poly).deriv()).integ()
+            area_enclosed += integral(1) - integral(0)
+
+        return area_enclosed + arc_correction
 
     def intersect(self, other_curve, justonemode=False, tol=1e-12):
         """Finds intersections of `self` with `other_curve`
