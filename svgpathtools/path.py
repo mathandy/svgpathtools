@@ -1895,8 +1895,8 @@ class Arc(object):
         k = (self.delta*pi/180)**n  # ((d/dt)angle)**n
 
         if n % 4 == 0 and n > 0:
-            return rx*cos(phi)*cos(angle) - ry*sin(phi)*sin(angle) + 1j*(
-                rx*sin(phi)*cos(angle) + ry*cos(phi)*sin(angle))
+            return k*(rx*cos(phi)*cos(angle) - ry*sin(phi)*sin(angle) + 1j*(
+                rx*sin(phi)*cos(angle) + ry*cos(phi)*sin(angle)))
         elif n % 4 == 1:
             return k*(-rx*cos(phi)*sin(angle) - ry*sin(phi)*cos(angle) + 1j*(
                 -rx*sin(phi)*sin(angle) + ry*cos(phi)*cos(angle)))
