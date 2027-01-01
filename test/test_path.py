@@ -519,6 +519,11 @@ class QuadraticBezierTest(unittest.TestCase):
 
 class ArcTest(unittest.TestCase):
 
+    def test_arc_derivative_full_turn_orders(self):
+        arc = Arc(1+0j, 1+1j, 0, False, True, 1j)
+        for n in (4, 8):
+            self.assertAlmostEqual(arc.derivative(0., n=n), (pi/2)**n)
+
     def test_trusting_acos(self):
         """`u1.real` is > 1 in this arc due to numerical error."""
         try:
